@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>SCOA突破 画面テスト</title>
+<!-- 本番の index.html と同じように supabase-js も読む（保存まわりを同じ条件で試すため） -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body { font-family: monospace; padding: 16px; background: #111; color: #eee; }
+  #out { white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
+  .ok { color: #6ee7a0; }
+  .ng { color: #ff8a8a; font-weight: bold; }
+  #stage { display: none; }
+</style>
+</head>
+<body>
+<!--
+  画面の流れをひととおり自動でクリックして確かめるページ。
+
+  使いかた:
+    1) SCOAフォルダで  python -m http.server 8788
+    2) ブラウザで      http://127.0.0.1:8788/test/ui-test.html
+       （結果はこのページに出る。ヘッドレスで回すときは --dump-dom で拾う）
+
+  index.html の中身をそのまま読みこんで動かすので、画面を直したらここも一緒に確かめられる。
+  localStorage は最後に消すので、本番の記録は汚さない（念のため別プロファイルで実行するとなおよい）。
+-->
+<h1>SCOA突破 画面テスト</h1>
+<div id="out">じゅんび中…</div>
+<div id="stage"></div>
+
+<script>
+const out = document.getElementById('out');
+let ng = 0;
+const log = (msg, cls) => {
+  const span = document.createElement('span');
+  if (cls) span.className = cls;
+  span.textContent = `${msg}\n`;
+  out.appendChild(span);
+};
+const ok = (cond, label, extra) => {
+  if (cond) log(`  OK   ${label}`, 'ok');
+  else { ng += 1; log(`  NG   ${label}${extra ? ` → ${extra}` : ''}`, 'ng'); }
+};
+const $ = (id) => document.getElementById(id);
+const active = (name) => $(`${name}-screen`).classList.contains('active');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const loadScript = (src) => new Promise((resolve, reject) => {
+  const s = document.createElement('script');
+  s.src = src;
+  s.onload = resolve;
+  s.onerror = () => reject(new Error(src));
+  document.body.appendChild(s);
+});
+
+(async () => {
+  out.textContent = '';
+  try {
+    localStorage.clear();
+    window.confirm = () => true;   // 中断の確認ダイアログは「はい」とみなす
+    // ★これを立てないと、テストの解答が本物の学習記録としてクラウドに保存されてしまう。
+    //   2026-12-28、実際に21件の偽の記録を書きこんでしまったので必ず立てること。
+    window.SCOA_TEST_MODE = true;
+
+    // index.html の本体をこのページに移植する
+    const html = await (await fetch('../index.html')).text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const app = doc.getElementById('app');
+    const foot = doc.getElementById('quiz-footbar');
+    document.getElementById('stage').remove();
+    document.body.appendChild(app);
+    document.body.appendChild(foot);
+    app.style.display = 'none';   // 画面は出さずにDOMだけ使う
+    foot.style.display = 'none';
+
+    log('■ スクリプトの読みこみ');
+    for (const src of ['../js/core.js', '../js/data/gengo.js', '../js/data/suuri.js',
+      '../js/data/ronri.js', '../js/data/joshiki.js', '../js/data/eigo.js', '../js/script.js']) {
+      await loadScript(src);
+    }
+    ok(typeof SCOA_CORE === 'object', 'core.js が読めた');
+    ok(typeof GENGO_DATA === 'object', '問題データが読めた');
+
+    // 起動（syncAll の失敗を待つ）
+    await wait(2500);
+
+    log('■ 起動');
+    ok(active('home'), 'ホーム画面が表示される', '表示中の画面が home ではない');
+    ok($('countdown-num').textContent !== '—', '試験日までの日数が出る', $('countdown-num').textContent);
+    ok($('stat-total').textContent === '0', 'のべ解答数が0から始まる', $('stat-total').textContent);
+    ok($('menu-review').disabled === true, '要復習が0のときは「まちがい直し」が押せない');
+
+    log('■ きょうの演習');
+    $('menu-daily').click();
+    await wait(100);
+    ok(active('quiz'), '問題画面に切りかわる');
+    const total = Number($('quiz-counter').textContent.split('/')[1]);
+    ok(total === 20, '20問のセットになる', total);
+    ok($('quiz-choices').children.length === 5, '選択肢が5つ出る（本番と同じ5択）', $('quiz-choices').children.length);
+    ok($('quiz-judge').classList.contains('hidden'), '解答前は解説が隠れている');
+    ok($('quiz-next-btn').disabled === true, '解答前は「つぎへ」が押せない');
+
+    // 1問目は わざと まちがえる（まちがい直しの確認のため）
+    const INDEX = SCOA_CORE.buildIndex([GENGO_DATA, SUURI_DATA, RONRI_DATA, JOSHIKI_DATA, EIGO_DATA]);
+    const answerOf = () => {
+      const qText = $('quiz-question').textContent;
+      const q = INDEX.list.find((x) => x.q === qText);
+      return q ? q.answer : null;
+    };
+    const firstAnswer = answerOf();
+    ok(firstAnswer !== null, '出題された問題を問題データから特定できる');
+    const wrongBtn = [...$('quiz-choices').children].find((b) => b.lastChild.textContent !== firstAnswer);
+    wrongBtn.click();
+    await wait(50);
+    ok(!$('quiz-judge').classList.contains('hidden'), '解答すると解説が出る');
+    ok($('quiz-next-btn').disabled === false, '解答すると「つぎへ」が押せる');
+    ok([...$('quiz-choices').children].every((b) => b.disabled), '解答後は選択肢を押せない');
+    ok($('quiz-choices').querySelector('.correct') !== null, '正解の選択肢に印がつく');
+
+    // 残りを最後まで解く（2問目以降は正解をえらぶ）
+    for (let i = 1; i < total; i++) {
+      $('quiz-next-btn').click();
+      await wait(30);
+      const target = [...$('quiz-choices').children].find((b) => b.lastChild.textContent === answerOf());
+      target.click();
+      await wait(30);
+    }
+    ok($('quiz-next-btn').textContent === '結果を見る', '最後の問題でボタンの文言が変わる', $('quiz-next-btn').textContent);
+    $('quiz-next-btn').click();
+    await wait(100);
+
+    log('■ 結果画面');
+    ok(active('result'), '結果画面に切りかわる');
+    ok($('result-total').textContent === String(total), `${total}問として集計される`, $('result-total').textContent);
+    ok($('result-correct').textContent === String(total - 1), '1問まちがえた結果になる', $('result-correct').textContent);
+    ok(!$('result-review-card').classList.contains('hidden'), 'まちがえた問題の見直しが出る');
+    ok($('result-review').children.length === 1, '見直しは1件', $('result-review').children.length);
+
+    log('■ ホームにもどる');
+    document.querySelector('#result-screen [data-back="home"]').click();
+    await wait(100);
+    ok(active('home'), 'ホームにもどる');
+    ok($('stat-total').textContent === String(total), `のべ解答数が${total}になる`, $('stat-total').textContent);
+    ok($('stat-mistake').textContent === '1', '要復習が1件になる', $('stat-mistake').textContent);
+    ok($('menu-review').disabled === false, '「まちがい直し」が押せるようになる');
+    ok($('goal-value').textContent.startsWith(`${total} /`), 'きょうのノルマに反映される', $('goal-value').textContent);
+
+    log('■ まちがい直し');
+    $('menu-review').click();
+    await wait(100);
+    ok(active('quiz'), 'まちがい直しが始まる');
+    ok($('quiz-counter').textContent === '1 / 1', '対象は1問だけ', $('quiz-counter').textContent);
+    $('quiz-quit-btn').click();   // 1問も解いていないので確認ダイアログは出ない
+    await wait(50);
+    ok(active('home'), '✕で中断してホームにもどれる');
+
+    log('■ 分野別');
+    $('menu-field').click();
+    await wait(50);
+    ok(active('fields'), '分野一覧が出る');
+    ok($('fields-list').children.length === 5, '5分野ならぶ', $('fields-list').children.length);
+    $('fields-list').children[1].click();
+    await wait(50);
+    ok(active('topics'), '小分類一覧が出る');
+    ok($('topics-list').children.length === 8, '数理の小分類が8つ', $('topics-list').children.length);
+    $('topics-list').children[0].click();
+    await wait(50);
+    ok(active('quiz'), '小分類の演習が始まる');
+    ok($('quiz-counter').textContent === '1 / 10', '10問セットになる', $('quiz-counter').textContent);
+    $('quiz-quit-btn').click();
+    await wait(50);
+
+    log('■ 本番モード');
+    $('menu-mock').click();
+    await wait(50);
+    ok(active('mock'), '本番モードの設定が出る');
+    $('mock-seg').children[2].click();           // 30問15分
+    $('mock-start-btn').click();
+    await wait(100);
+    ok(active('quiz'), '本番モードが始まる');
+    ok($('quiz-counter').textContent === '1 / 30', '30問セットになる', $('quiz-counter').textContent);
+    ok($('quiz-timer').textContent.startsWith('のこり'), '残り時間が表示される', $('quiz-timer').textContent);
+    ok($('quiz-footbar').classList.contains('hidden'), '本番モードでは「つぎへ」が出ない');
+    $('quiz-choices').children[0].click();       // 選んだ瞬間に次へ進むはず
+    await wait(80);
+    ok($('quiz-counter').textContent === '2 / 30', '選ぶとすぐ次の問題になる', $('quiz-counter').textContent);
+    ok($('quiz-judge').classList.contains('hidden'), '本番モードでは正誤を出さない');
+    $('quiz-quit-btn').click();
+    await wait(50);
+    ok(active('home'), '本番モードを中断してホームにもどれる');
+
+    log('■ 記録画面');
+    $('menu-records').click();
+    await wait(80);
+    ok(active('records'), '記録画面が出る');
+    ok($('records-chart').children.length === 14, '2週間ぶんの棒が出る', $('records-chart').children.length);
+    ok($('records-fields').children.length === 5, '分野別の正答率が5本出る', $('records-fields').children.length);
+
+    log('■ 設定画面');
+    $('settings-btn').click();
+    await wait(50);
+    ok(active('settings'), '設定画面が出る');
+    ok($('set-exam-date').value === '2027-04-01', '試験日の初期値が入っている', $('set-exam-date').value);
+    ok($('set-goal').value === '20', '1日のノルマの初期値が20', $('set-goal').value);
+    $('set-exam-date').value = '2027-06-27';
+    $('set-goal').value = '30';
+    $('set-save-btn').click();
+    await wait(300);
+    ok(active('home'), '保存するとホームにもどる');
+    ok($('goal-value').textContent.endsWith('/ 30 問'), 'ノルマが30問に変わる', $('goal-value').textContent);
+
+    log('■ 保存のしくみ');
+    const queued = JSON.parse(localStorage.getItem('scoa_queue_v1') || '[]');
+    ok(queued.length > 0, 'クラウドに送れないぶんは端末にたまる', `${queued.length}件`);
+    const cached = JSON.parse(localStorage.getItem('scoa_attempts_v1') || '[]');
+    ok(cached.length === queued.length, '端末のキャッシュにも同じ件数が残る', `${cached.length}件`);
+    ok(!$('save-banner').classList.contains('hidden'), 'クラウドに接続できないときは警告の帯が出る');
+  } catch (e) {
+    ng += 1;
+    log(`  NG   テスト中に例外: ${e && e.message}`, 'ng');
+    log(String(e && e.stack).slice(0, 800), 'ng');
+  }
+
+  try { localStorage.clear(); } catch (e) { /* noop */ }
+  log(ng === 0 ? '\n✅ 画面テストはすべて通りました' : `\n❌ ${ng} 件の問題があります`, ng === 0 ? 'ok' : 'ng');
+  document.title = ng === 0 ? 'UI-TEST-PASS' : `UI-TEST-FAIL-${ng}`;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<title>SCOA突破</title>
+<link rel="stylesheet" href="css/style.css?v=202612281306">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div id="app">
+
+  <!-- 保存できなかったときに出る帯（記録はクラウドに置くので、保存もれを隠さない） -->
+  <div id="save-banner" class="save-banner hidden">⚠ 記録を保存できていません（通信を確認してください。解答は端末に残しています）</div>
+
+  <!-- ===== よみこみ中 ===== -->
+  <section id="loading-screen" class="screen active">
+    <div class="loading-card">
+      <div class="loading-emoji">📘</div>
+      <p id="loading-message">よみこみ中…</p>
+      <button id="loading-retry-btn" class="big-btn hidden">🔄 もう一度</button>
+    </div>
+  </section>
+
+  <!-- ===== ホーム ===== -->
+  <section id="home-screen" class="screen">
+    <div class="home-head">
+      <h1 class="home-title">SCOA突破</h1>
+      <button id="settings-btn" class="icon-btn" aria-label="設定">⚙</button>
+    </div>
+
+    <div class="card">
+      <div class="countdown">
+        <span class="num" id="countdown-num">—</span>
+        <span class="unit" id="countdown-unit">日</span>
+      </div>
+      <p class="center muted" id="countdown-note">試験日を設定してください</p>
+
+      <div class="goal-wrap">
+        <div class="goal-row">
+          <span class="label">きょうのノルマ</span>
+          <span class="value" id="goal-value">0 / 20 問</span>
+        </div>
+        <div class="bar" id="goal-bar"><span style="width:0%"></span></div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat"><div class="n" id="stat-streak">0</div><div class="t">連続日数</div></div>
+        <div class="stat"><div class="n" id="stat-total">0</div><div class="t">のべ解答数</div></div>
+        <div class="stat"><div class="n" id="stat-rate">—</div><div class="t">全体正答率</div></div>
+        <div class="stat"><div class="n" id="stat-covered">0</div><div class="t">手をつけた問題</div></div>
+        <div class="stat"><div class="n" id="stat-mastered">0</div><div class="t">定着（2連続正解）</div></div>
+        <div class="stat"><div class="n" id="stat-mistake">0</div><div class="t">要復習</div></div>
+      </div>
+    </div>
+
+    <div class="menu-grid">
+      <button class="menu-btn" id="menu-daily">
+        <span class="ico">🎯</span>
+        <span class="body">
+          <span class="name">きょうの演習</span>
+          <span class="desc" id="menu-daily-desc">本番と同じ比率で出題。まちがえた問題から優先的に出ます</span>
+        </span>
+      </button>
+      <button class="menu-btn" id="menu-review">
+        <span class="ico">🔁</span>
+        <span class="body">
+          <span class="name">まちがい直し</span>
+          <span class="desc">最後にまちがえたままの問題だけを出します</span>
+        </span>
+        <span class="badge hidden" id="menu-review-badge">0</span>
+      </button>
+      <button class="menu-btn" id="menu-field">
+        <span class="ico">📚</span>
+        <span class="body">
+          <span class="name">分野別の演習</span>
+          <span class="desc">言語・数理・論理・常識・英語から、小分類を選んで練習</span>
+        </span>
+      </button>
+      <button class="menu-btn" id="menu-mock">
+        <span class="ico">⏱</span>
+        <span class="body">
+          <span class="name">本番モード（時間制限つき）</span>
+          <span class="desc">120問60分。解説は最後にまとめて出ます</span>
+        </span>
+      </button>
+      <button class="menu-btn" id="menu-records">
+        <span class="ico">📈</span>
+        <span class="body">
+          <span class="name">記録を見る</span>
+          <span class="desc">日ごとの学習量、分野別・小分類別の弱点</span>
+        </span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===== 分野一覧 ===== -->
+  <section id="fields-screen" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" data-back="home" aria-label="もどる">←</button>
+      <h2>📚 分野別の演習</h2>
+    </div>
+    <p class="muted">分野をえらぶと小分類が出ます。かっこの中は「解いたことのある問題数 ／ 全問題数」です。</p>
+    <div id="fields-list"></div>
+  </section>
+
+  <!-- ===== 小分類一覧 ===== -->
+  <section id="topics-screen" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" data-back="fields" aria-label="もどる">←</button>
+      <h2 id="topics-title">小分類</h2>
+    </div>
+    <div class="card">
+      <button class="big-btn" id="topic-all-btn">この分野からまとめて10問</button>
+    </div>
+    <div id="topics-list"></div>
+  </section>
+
+  <!-- ===== 本番モードの設定 ===== -->
+  <section id="mock-screen" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" data-back="home" aria-label="もどる">←</button>
+      <h2>⏱ 本番モード</h2>
+    </div>
+    <div class="card">
+      <p class="muted">本番は 120問60分（1問30秒）。解答中は正誤を出さず、終わってからまとめて見直します。</p>
+      <div class="field-row">
+        <label>問題数と制限時間</label>
+        <div class="seg" id="mock-seg">
+          <button data-count="120" data-min="60" class="on">120問<br>60分</button>
+          <button data-count="60" data-min="30">60問<br>30分</button>
+          <button data-count="30" data-min="15">30問<br>15分</button>
+        </div>
+        <p class="hint">分野の比率は本番どおり（言語20・数理25・論理25・常識20・英語30）で出します。</p>
+      </div>
+      <button class="big-btn" id="mock-start-btn">はじめる</button>
+    </div>
+  </section>
+
+  <!-- ===== 問題画面 ===== -->
+  <section id="quiz-screen" class="screen">
+    <div class="quiz-head">
+      <button class="icon-btn" id="quiz-quit-btn" aria-label="やめる">✕</button>
+      <span class="counter" id="quiz-counter">1 / 20</span>
+      <span class="timer" id="quiz-timer">0:00</span>
+    </div>
+    <div class="quiz-progress"><span id="quiz-progress-bar" style="width:0%"></span></div>
+
+    <div class="q-tags" id="quiz-tags"></div>
+    <div class="passage hidden" id="quiz-passage"></div>
+    <p class="q-text" id="quiz-question"></p>
+    <div class="choices" id="quiz-choices"></div>
+
+    <div class="judge hidden" id="quiz-judge">
+      <div class="head" id="judge-head"></div>
+      <div class="explain" id="judge-explain"></div>
+      <div class="ans" id="judge-ans"></div>
+    </div>
+  </section>
+
+  <!-- ===== 結果画面 ===== -->
+  <section id="result-screen" class="screen">
+    <div class="topbar">
+      <h2 id="result-title">結果</h2>
+    </div>
+    <div class="card">
+      <div class="score-big">
+        <div><span class="n" id="result-correct">0</span><span class="d"> / <span id="result-total">0</span> 問正解</span></div>
+        <div class="rate" id="result-rate">—</div>
+        <div class="muted" id="result-time">—</div>
+      </div>
+      <div id="result-fields"></div>
+    </div>
+    <div class="card" id="result-review-card">
+      <h3 style="margin-top:0;font-size:1rem">まちがえた問題</h3>
+      <div id="result-review"></div>
+    </div>
+    <button class="big-btn" id="result-again-btn" style="margin-bottom:10px">もう1セットやる</button>
+    <button class="big-btn sub" data-back="home">ホームにもどる</button>
+  </section>
+
+  <!-- ===== 記録 ===== -->
+  <section id="records-screen" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" data-back="home" aria-label="もどる">←</button>
+      <h2>📈 記録</h2>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;font-size:1rem">この2週間の学習量</h3>
+      <div class="chart" id="records-chart"></div>
+      <div class="chart-labels" id="records-chart-labels"></div>
+      <p class="muted" id="records-chart-note"></p>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;font-size:1rem">分野別の正答率</h3>
+      <div id="records-fields"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;font-size:1rem">弱点（正答率の低い小分類）</h3>
+      <div id="records-weak"></div>
+      <p class="muted">5問以上解いた小分類だけを出しています。</p>
+    </div>
+  </section>
+
+  <!-- ===== 設定 ===== -->
+  <section id="settings-screen" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" data-back="home" aria-label="もどる">←</button>
+      <h2>⚙ 設定</h2>
+    </div>
+    <div class="card">
+      <div class="field-row">
+        <label for="set-exam-date">試験日</label>
+        <input type="date" id="set-exam-date">
+        <p class="hint">熊本市の春試験（早期枠）は4月上旬〜中旬、夏試験は6月下旬が第一次試験日です。</p>
+      </div>
+      <div class="field-row">
+        <label for="set-goal">1日のノルマ（問）</label>
+        <input type="number" id="set-goal" min="5" max="200" step="5">
+        <p class="hint" id="set-goal-hint"></p>
+      </div>
+      <button class="big-btn" id="set-save-btn">保存する</button>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;font-size:1rem">データ</h3>
+      <p class="muted" id="set-sync-info">—</p>
+      <button class="big-btn sub" id="set-sync-btn">いますぐ同期する</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- 「つぎへ」は画面下に固定（解説が出ても位置が動かないようにするため） -->
+<div class="footbar hidden" id="quiz-footbar">
+  <div class="inner"><button class="big-btn" id="quiz-next-btn">つぎへ</button></div>
+</div>
+
+<script src="js/core.js?v=202612281306"></script>
+<script src="js/data/gengo.js?v=202612281306"></script>
+<script src="js/data/suuri.js?v=202612281306"></script>
+<script src="js/data/ronri.js?v=202612281306"></script>
+<script src="js/data/joshiki.js?v=202612281306"></script>
+<script src="js/data/eigo.js?v=202612281306"></script>
+<script src="js/script.js?v=202612281306"></script>
+</body>
+</html>
