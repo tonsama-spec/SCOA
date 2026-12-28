@@ -289,6 +289,19 @@ body {
 }
 .quiz-head .timer.hurry { color: var(--ng); }
 
+/* 1問あたりの経過時間。目安を超えると色が変わる（本番のペース感をつける） */
+.quiz-head .qtimer {
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.quiz-head .qtimer.over { color: #fff; background: var(--warn); }
+.quiz-head .qtimer.late { color: #fff; background: var(--ng); }
+
 .quiz-progress { height: 4px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
 .quiz-progress > span { display: block; height: 100%; background: var(--accent); transition: width .2s ease; }
 
@@ -372,8 +385,25 @@ body {
 .judge .head { font-weight: 800; margin-bottom: 4px; }
 .judge.ok .head { color: var(--ok); }
 .judge.ng .head { color: var(--ng); }
-.judge .explain { font-size: .93rem; }
+.judge .explain {
+  font-size: .93rem;
+  white-space: pre-wrap;   /* 解説の改行（手順の①②③）をそのまま出す */
+  line-height: 1.85;
+}
 .judge .ans { font-size: .86rem; color: var(--muted); margin-top: 6px; }
+
+/* 解説の図。等幅フォントで描くので、図は半角文字で作ること（日本語は行末にだけ置く） */
+.figure {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  font-family: "SFMono-Regular", Consolas, "Noto Sans Mono CJK JP", "MS Gothic", monospace;
+  font-size: .8rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+}
 
 /* 「つぎへ」は画面下に固定する。解説が出ても位置が変わらないようにするため。 */
 .footbar {
@@ -403,7 +433,13 @@ body {
 .review-item .a { font-size: .88rem; margin-top: 4px; }
 .review-item .a .ng { color: var(--ng); }
 .review-item .a .ok { color: var(--ok); }
-.review-item .ex { font-size: .86rem; color: var(--muted); margin-top: 4px; }
+.review-item .ex {
+  font-size: .86rem;
+  color: var(--muted);
+  margin-top: 4px;
+  white-space: pre-wrap;
+  line-height: 1.8;
+}
 
 /* ---------- 記録画面 ---------- */
 .chart {

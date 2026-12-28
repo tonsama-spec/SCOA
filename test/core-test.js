@@ -115,6 +115,19 @@ ok(CORE.studyStreak([{ qid: 'a', correct: true, answered_at: ago(1) }], CORE.dat
 ok(CORE.studyStreak([{ qid: 'a', correct: true, answered_at: ago(3) }], CORE.dateKey(now)) === 0,
   '2日以上あくと0にもどる');
 
+console.log('■ 1問あたりの目安時間');
+ok(CORE.targetSeconds({ field: 'eigo', topic: 'tango' }) === 8, '英語は8秒');
+ok(CORE.targetSeconds({ field: 'joshiki', topic: 'nihonshi' }) === 10, '常識は10秒');
+ok(CORE.targetSeconds({ field: 'gengo', topic: 'yomi' }) === 12, '言語の知識問題は12秒');
+ok(CORE.targetSeconds({ field: 'gengo', topic: 'dokkai' }) === 60, '長文読解は60秒');
+ok(CORE.targetSeconds({ field: 'suuri', topic: 'shisoku' }) === 50, '数理は50秒');
+ok(CORE.targetSeconds({ field: 'ronri', topic: 'meidai' }) === 50, '論理は50秒');
+// 本番（言語20・数理25・論理25・常識20・英語30）のうち言語の5問が長文読解だとして、
+// 目安どおり解いたときに60分（3600秒）に収まるかを確かめる
+const budget = 30 * 8 + 20 * 10 + 15 * 12 + 5 * 60 + 25 * 50 + 25 * 50;
+ok(budget <= 3600, `目安どおりなら120問が60分に収まる（${budget}秒＝${(budget / 60).toFixed(1)}分）`, `${budget}秒`);
+ok(3600 - budget >= 180, '見直しの時間が3分以上残る', `${3600 - budget}秒`);
+
 console.log('■ 学習計画');
 ok(CORE.planPerDay(400, 100, 2) === 8, '400問を100日で2周なら1日8問', CORE.planPerDay(400, 100, 2));
 ok(CORE.daysBetween('2026-12-28', '2027-04-01') === 94, '試験日までの日数計算',

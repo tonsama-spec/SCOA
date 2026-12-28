@@ -95,10 +95,11 @@ const loadScript = (src) => new Promise((resolve, reject) => {
     await wait(100);
     ok(active('quiz'), '問題画面に切りかわる');
     const total = Number($('quiz-counter').textContent.split('/')[1]);
-    ok(total === 20, '20問のセットになる', total);
+    ok(total === 20, '1セット20問で出る', total);
     ok($('quiz-choices').children.length === 5, '選択肢が5つ出る（本番と同じ5択）', $('quiz-choices').children.length);
     ok($('quiz-judge').classList.contains('hidden'), '解答前は解説が隠れている');
     ok($('quiz-next-btn').disabled === true, '解答前は「つぎへ」が押せない');
+    ok(/^\d+ \/ \d+秒$/.test($('quiz-qtimer').textContent), '1問ごとのタイマーが出る', $('quiz-qtimer').textContent);
 
     // 1問目は わざと まちがえる（まちがい直しの確認のため）
     const INDEX = SCOA_CORE.buildIndex([GENGO_DATA, SUURI_DATA, RONRI_DATA, JOSHIKI_DATA, EIGO_DATA]);
@@ -116,6 +117,10 @@ const loadScript = (src) => new Promise((resolve, reject) => {
     ok($('quiz-next-btn').disabled === false, '解答すると「つぎへ」が押せる');
     ok([...$('quiz-choices').children].every((b) => b.disabled), '解答後は選択肢を押せない');
     ok($('quiz-choices').querySelector('.correct') !== null, '正解の選択肢に印がつく');
+    ok($('judge-ans').textContent.includes('⏱'), '解説に解答時間が出る', $('judge-ans').textContent);
+    const frozen = $('quiz-qtimer').textContent;
+    await wait(1200);
+    ok($('quiz-qtimer').textContent === frozen, '解答後は1問タイマーが止まる', `${frozen} → ${$('quiz-qtimer').textContent}`);
 
     // 残りを最後まで解く（2問目以降は正解をえらぶ）
     for (let i = 1; i < total; i++) {
@@ -143,7 +148,7 @@ const loadScript = (src) => new Promise((resolve, reject) => {
     ok($('stat-total').textContent === String(total), `のべ解答数が${total}になる`, $('stat-total').textContent);
     ok($('stat-mistake').textContent === '1', '要復習が1件になる', $('stat-mistake').textContent);
     ok($('menu-review').disabled === false, '「まちがい直し」が押せるようになる');
-    ok($('goal-value').textContent.startsWith(`${total} /`), 'きょうのノルマに反映される', $('goal-value').textContent);
+    ok($('goal-value').textContent === `${total} / 100 問（1 / 5 セット）`, 'ノルマとセット数に反映される', $('goal-value').textContent);
 
     log('■ まちがい直し');
     $('menu-review').click();
@@ -201,13 +206,16 @@ const loadScript = (src) => new Promise((resolve, reject) => {
     await wait(50);
     ok(active('settings'), '設定画面が出る');
     ok($('set-exam-date').value === '2027-04-01', '試験日の初期値が入っている', $('set-exam-date').value);
-    ok($('set-goal').value === '20', '1日のノルマの初期値が20', $('set-goal').value);
+    ok($('set-goal').value === '100', '1日のノルマの初期値が100', $('set-goal').value);
+    ok($('set-session').value === '20', '1セットの初期値が20', $('set-session').value);
     $('set-exam-date').value = '2027-06-27';
     $('set-goal').value = '30';
+    $('set-session').value = '10';
     $('set-save-btn').click();
     await wait(300);
     ok(active('home'), '保存するとホームにもどる');
-    ok($('goal-value').textContent.endsWith('/ 30 問'), 'ノルマが30問に変わる', $('goal-value').textContent);
+    ok($('goal-value').textContent.includes('/ 30 問'), 'ノルマが30問に変わる', $('goal-value').textContent);
+    ok($('menu-daily-desc').textContent.includes('1回'), 'ホームに1セットの問題数が出る', $('menu-daily-desc').textContent);
 
     log('■ 保存のしくみ');
     const queued = JSON.parse(localStorage.getItem('scoa_queue_v1') || '[]');

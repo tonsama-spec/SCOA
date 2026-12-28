@@ -13,6 +13,21 @@ const SCOA_CORE = (() => {
   const FIELD_ORDER = ['gengo', 'suuri', 'ronri', 'joshiki', 'eigo'];
   const RATIO_TOTAL = FIELD_ORDER.reduce((s, f) => s + FIELD_RATIO[f], 0); // 120
 
+  // ---------- 1問にかけてよい時間（秒）----------
+  // 本番は120問60分なので平均30秒。ただし均等に30秒ずつではなく、
+  // 知識でしか解けない英語・常識を速く終わらせ、その分を数理・論理に回すのが定石。
+  //   英語30問×8秒＋常識20問×10秒＋言語（知識15問×12秒＋読解5問×60秒）
+  //   ＋数理25問×50秒＋論理25問×50秒 ＝ 3420秒＝57分（残り3分を見直しにあてる）
+  const TARGET_SECONDS = { gengo: 12, suuri: 50, ronri: 50, joshiki: 10, eigo: 8 };
+  // 小分類ごとの例外（長文読解は本文を読む時間がいる）
+  const TARGET_OVERRIDE = { 'gengo:dokkai': 60 };
+
+  const targetSeconds = (q) => {
+    const key = `${q.field}:${q.topic}`;
+    if (TARGET_OVERRIDE[key] !== undefined) return TARGET_OVERRIDE[key];
+    return TARGET_SECONDS[q.field] !== undefined ? TARGET_SECONDS[q.field] : 30;
+  };
+
   // ---------- 復習の間隔（日）----------
   // 連続正解数 streak に応じて、次に出すまでの日数を決める（間隔反復）。
   // まちがえた問題は streak が 0 にもどるので、翌日また出る。
@@ -62,6 +77,7 @@ const SCOA_CORE = (() => {
             answer: q.answer,
             explain: q.explain,
             passage: q.passage || null,
+            figure: q.figure || null,
           });
         });
       }
@@ -236,7 +252,7 @@ const SCOA_CORE = (() => {
   };
 
   return {
-    FIELD_RATIO, FIELD_ORDER, INTERVALS, DAY,
+    FIELD_RATIO, FIELD_ORDER, INTERVALS, DAY, TARGET_SECONDS, targetSeconds,
     intervalDays, dateKey, daysBetween, buildIndex, buildStats, tierOf, shuffle,
     pickQuestions, fieldCounts, buildBalancedSession, mistakeIds,
     dailySummary, studyStreak, groupAccuracy, planPerDay,

@@ -25,7 +25,9 @@
   const LS_QUEUE = 'scoa_queue_v1';
   const LS_SETTINGS = 'scoa_settings_v1';
 
-  const DEFAULT_SETTINGS = { examDate: '2027-04-01', dailyGoal: 20 };
+  // dailyGoal … 1日に解く問題数（ノルマ）
+  // sessionSize … 1回の演習で出す問題数。ノルマを一気に出すと長すぎて続かないので分ける
+  const DEFAULT_SETTINGS = { examDate: '2027-04-01', dailyGoal: 100, sessionSize: 20 };
 
   let attempts = [];
   let stats = new Map();
@@ -199,8 +201,11 @@
     }
 
     const done = todayAttempts().length;
-    const goal = settings.dailyGoal || 20;
-    $('goal-value').textContent = `${done} / ${goal} 問`;
+    const goal = settings.dailyGoal || 100;
+    const setSize = settings.sessionSize || 20;
+    const setsAll = Math.ceil(goal / setSize);
+    const setsDone = Math.min(setsAll, Math.floor(done / setSize));
+    $('goal-value').textContent = `${done} / ${goal} 問（${setsDone} / ${setsAll} セット）`;
     $('goal-bar').querySelector('span').style.width = `${Math.min(100, pct(done, goal))}%`;
     $('goal-bar').classList.toggle('ok', done >= goal);
 
@@ -219,10 +224,11 @@
     badge.classList.toggle('hidden', mistakes === 0);
     $('menu-review').disabled = mistakes === 0;
 
-    const need = left && left > 0 ? C.planPerDay(INDEX.list.length, left, 2) : null;
-    $('menu-daily-desc').textContent = need
-      ? `${goal}問（全${INDEX.list.length}問を残り${left}日で2周するなら1日${need}問）`
-      : `${goal}問。本番と同じ比率で、まちがえた問題から優先的に出ます`;
+    const size = settings.sessionSize || 20;
+    const rest = Math.max(0, goal - done);
+    $('menu-daily-desc').textContent = rest > 0
+      ? `1回${Math.min(size, rest)}問・きょうはあと${rest}問（本番と同じ比率で出ます）`
+      : `きょうのノルマは達成ずみ。1回${size}問で、まだ続けられます`;
   };
 
   // ---------- 分野一覧 ----------
@@ -307,6 +313,17 @@
     startTimer();
   };
 
+  // きょうの演習を1セットぶん始める。
+  // ノルマ（1日の合計）を一度に出すと長すぎるので、1セットぶんだけ出して何回かに分ける。
+  const startDaily = () => {
+    const goal = settings.dailyGoal || 100;
+    const size = settings.sessionSize || 20;
+    const rest = goal - todayAttempts().length;
+    const count = rest > 0 ? Math.min(size, rest) : size;
+    const qs = C.buildBalancedSession(INDEX, stats, Date.now(), count);
+    startSession({ mode: 'daily', questions: qs, title: 'きょうの演習' });
+  };
+
   let timerId = null;
   const startTimer = () => {
     stopTimer();
@@ -317,8 +334,23 @@
     if (timerId) clearInterval(timerId);
     timerId = null;
   };
+  // 1問あたりの経過時間。目安（分野ごとに違う）を超えると色が変わる。
+  // 解答したらその時点で止める（解説を読んでいる時間は数えない）。
+  const renderQTimer = () => {
+    if (!session) return;
+    const item = session.questions[session.idx];
+    const target = C.targetSeconds(item.q);
+    const sec = item.picked !== null ? item.seconds : (Date.now() - session.questionStartedAt) / 1000;
+    const s = Math.floor(sec);
+    const node = $('quiz-qtimer');
+    node.textContent = `${s} / ${target}秒`;
+    node.classList.toggle('over', s > target && s <= target * 2);
+    node.classList.toggle('late', s > target * 2);
+  };
+
   const tickTimer = () => {
     if (!session) return;
+    renderQTimer();
     const elapsed = (Date.now() - session.startedAt) / 1000;
     const node = $('quiz-timer');
     if (session.limitSec) {
@@ -364,6 +396,8 @@
       box.appendChild(btn);
     });
 
+    renderQTimer();
+    $('judge-figure').classList.add('hidden');
     $('quiz-judge').classList.add('hidden');
     // 本番モードは選んだ瞬間に次へ進むので「つぎへ」を出さない
     $('quiz-footbar').classList.toggle('hidden', session.mode === 'mock');
@@ -377,6 +411,7 @@
     item.picked = choice;
     item.correct = choice === item.q.answer;
     item.seconds = (Date.now() - session.questionStartedAt) / 1000;
+    renderQTimer();
     session.answeredCount += 1;
     recordAttempt(item.q, item.correct, item.seconds, session.mode);
 
@@ -399,7 +434,15 @@
     judge.classList.add(item.correct ? 'ok' : 'ng');
     $('judge-head').textContent = item.correct ? '○ 正解' : '✕ 不正解';
     $('judge-explain').textContent = item.q.explain;
-    $('judge-ans').textContent = item.correct ? '' : `正解：${item.q.answer}`;
+    const fig = $('judge-figure');
+    fig.textContent = item.q.figure || '';
+    fig.classList.toggle('hidden', !item.q.figure);
+    const used = Math.round(item.seconds);
+    const target = C.targetSeconds(item.q);
+    const timeText = used > target
+      ? `⏱ ${used}秒（目安${target}秒をオーバー）`
+      : `⏱ ${used}秒（目安${target}秒以内）`;
+    $('judge-ans').textContent = item.correct ? timeText : `正解：${item.q.answer}　｜　${timeText}`;
     $('quiz-next-btn').disabled = false;
   };
 
@@ -425,7 +468,9 @@
     $('result-rate').textContent = answered.length
       ? `正答率 ${pct(correct, answered.length)}%（解答 ${answered.length}問）`
       : '解答なし';
-    $('result-time').textContent = `所要 ${mmss(elapsed)}／1問あたり ${answered.length ? (elapsed / answered.length).toFixed(1) : '—'}秒`;
+    const slow = answered.filter((x) => x.seconds > C.targetSeconds(x.q)).length;
+    $('result-time').textContent = `所要 ${mmss(elapsed)}／1問あたり ${answered.length ? (elapsed / answered.length).toFixed(1) : '—'}秒`
+      + (answered.length ? `／目安オーバー ${slow}問` : '');
 
     // 分野別の内訳
     const fields = $('result-fields');
@@ -462,6 +507,7 @@
       a.appendChild(ok);
       item.appendChild(a);
       item.appendChild(el('div', 'ex', x.q.explain));
+      if (x.q.figure) item.appendChild(el('pre', 'figure', x.q.figure));
       box.appendChild(item);
     }
 
@@ -562,7 +608,8 @@
   // ---------- 設定 ----------
   const renderSettings = () => {
     $('set-exam-date').value = settings.examDate || '';
-    $('set-goal').value = settings.dailyGoal || 20;
+    $('set-goal').value = settings.dailyGoal || 100;
+    $('set-session').value = settings.sessionSize || 20;
     const left = daysLeft();
     $('set-goal-hint').textContent = left && left > 0
       ? `残り${left}日。全${INDEX.list.length}問を2周するなら1日${C.planPerDay(INDEX.list.length, left, 2)}問です。`
@@ -590,13 +637,7 @@
 
     $('settings-btn').addEventListener('click', renderSettings);
 
-    $('menu-daily').addEventListener('click', () => {
-      const goal = settings.dailyGoal || 20;
-      const done = todayAttempts().length;
-      const count = Math.max(5, Math.min(goal, goal - done > 0 ? goal - done : goal));
-      const qs = C.buildBalancedSession(INDEX, stats, Date.now(), count);
-      startSession({ mode: 'daily', questions: qs, title: 'きょうの演習' });
-    });
+    $('menu-daily').addEventListener('click', () => startDaily());
 
     $('menu-review').addEventListener('click', () => {
       const ids = C.mistakeIds(stats);
@@ -635,17 +676,15 @@
     });
     $('quiz-quit-btn').addEventListener('click', quitSession);
 
-    $('result-again-btn').addEventListener('click', () => {
-      const goal = settings.dailyGoal || 20;
-      const qs = C.buildBalancedSession(INDEX, stats, Date.now(), Math.min(goal, 20));
-      startSession({ mode: 'daily', questions: qs, title: 'きょうの演習' });
-    });
+    $('result-again-btn').addEventListener('click', () => startDaily());
 
     $('set-save-btn').addEventListener('click', async () => {
       const date = $('set-exam-date').value;
       const goal = Number($('set-goal').value);
+      const size = Number($('set-session').value);
       if (date) settings.examDate = date;
-      if (goal >= 5 && goal <= 200) settings.dailyGoal = goal;
+      if (goal >= 5 && goal <= 300) settings.dailyGoal = goal;
+      if (size >= 5 && size <= 120) settings.sessionSize = size;
       await saveSettings();
       renderHome();
       show('home');
