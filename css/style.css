@@ -336,6 +336,20 @@ body {
   min-height: 3.4em;   /* 問題の長さで下のボタンが動かないようにする */
 }
 
+/* 穴うめの「□」。文字は透明にして、色つきのマスだけを見せる */
+.blank {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  line-height: 1.1;
+  margin: 0 2px;
+  vertical-align: -0.15em;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--accent);
+  color: transparent;
+}
+
 .choices { display: grid; gap: 8px; }
 .choice {
   display: flex;

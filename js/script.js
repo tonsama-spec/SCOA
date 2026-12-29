@@ -51,6 +51,15 @@
     return node;
   };
 
+  // 問題文の「□」（穴うめ）は、そのままだと漢字の「口」や文字にまぎれるので色つきのマスにする
+  const setQuestionText = (node, text) => {
+    node.textContent = '';
+    for (const part of text.split(/(□)/)) {
+      if (part) node.appendChild(part === '□' ? el('span', 'blank', part) : document.createTextNode(part));
+    }
+    return node;
+  };
+
   const SCREENS = ['loading', 'home', 'fields', 'topics', 'mock', 'quiz', 'result', 'records', 'settings'];
   const show = (name) => {
     for (const s of SCREENS) $(`${s}-screen`).classList.toggle('active', s === name);
@@ -384,7 +393,7 @@
     passage.classList.toggle('hidden', !q.passage);
     passage.textContent = q.passage || '';
 
-    $('quiz-question').textContent = q.q;
+    setQuestionText($('quiz-question'), q.q);
 
     const box = $('quiz-choices');
     box.textContent = '';
@@ -499,7 +508,7 @@
     $('result-review-card').classList.toggle('hidden', wrongs.length === 0);
     for (const x of wrongs) {
       const item = el('div', 'review-item');
-      item.appendChild(el('div', 'q', `【${x.q.fieldLabel}／${x.q.topicLabel}】${x.q.q}`));
+      item.appendChild(setQuestionText(el('div', 'q'), `【${x.q.fieldLabel}／${x.q.topicLabel}】${x.q.q}`));
       const a = el('div', 'a');
       const ng = el('span', 'ng', `あなた：${x.picked}`);
       const ok = el('span', 'ok', `　正解：${x.q.answer}`);
