@@ -462,6 +462,9 @@
     }
     session.idx += 1;
     renderQuestion();
+    // 解説を読んで下にスクロールしたままだと、次の問題文が見切れるので先頭にもどす
+    $('quiz-passage').scrollTop = 0;
+    window.scrollTo(0, 0);
   };
 
   const finishSession = (timeUp) => {

@@ -122,8 +122,21 @@ const loadScript = (src) => new Promise((resolve, reject) => {
     await wait(1200);
     ok($('quiz-qtimer').textContent === frozen, '解答後は1問タイマーが止まる', `${frozen} → ${$('quiz-qtimer').textContent}`);
 
+    // 下にスクロールしてから「つぎへ」→ 先頭にもどる（実際にスクロールさせるため、一時的に画面を出す）
+    app.style.display = '';
+    app.style.paddingBottom = '3000px';
+    window.scrollTo(0, 1000);
+    const scrolled = window.scrollY;
+    $('quiz-next-btn').click();
+    await wait(50);
+    ok(scrolled > 0 && window.scrollY === 0, '下にスクロールして「つぎへ」を押すと先頭にもどる', `${scrolled} → ${window.scrollY}`);
+    app.style.display = 'none';
+    app.style.paddingBottom = '';
+    [...$('quiz-choices').children].find((b) => b.lastChild.textContent === answerOf()).click();
+    await wait(30);
+
     // 残りを最後まで解く（2問目以降は正解をえらぶ）
-    for (let i = 1; i < total; i++) {
+    for (let i = 2; i < total; i++) {
       $('quiz-next-btn').click();
       await wait(30);
       const target = [...$('quiz-choices').children].find((b) => b.lastChild.textContent === answerOf());
