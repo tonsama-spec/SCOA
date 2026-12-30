@@ -212,6 +212,9 @@ const loadScript = (src) => new Promise((resolve, reject) => {
     await wait(80);
     ok(active('records'), '記録画面が出る');
     ok($('records-chart').children.length === 14, '2週間ぶんの棒が出る', $('records-chart').children.length);
+    ok($('records-chart-line').querySelectorAll('.dot').length === 1, '正答率の点は解いた日のぶんだけ出る', $('records-chart-line').querySelectorAll('.dot').length);
+    $('records-chart').lastElementChild.click();
+    ok($('records-chart-detail').textContent.includes('正答率'), '日を押すとその日の正答率が出る', $('records-chart-detail').textContent);
     ok($('records-fields').children.length === 5, '分野別の正答率が5本出る', $('records-fields').children.length);
 
     log('■ 設定画面');

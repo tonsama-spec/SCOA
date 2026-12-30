@@ -13,6 +13,8 @@
   --muted: #5c6880;
   --border: #dfe4ec;
   --accent: #2563eb;
+  --chart-bar: #2563eb;
+  --chart-line: #c2570c;
   --accent-soft: #e4ecfd;
   --ok: #15803d;
   --ok-soft: #e3f5e8;
@@ -32,6 +34,8 @@
     --muted: #96a2b8;
     --border: #2b3340;
     --accent: #6a9bff;
+    --chart-bar: #4f82ea;
+    --chart-line: #d97706;
     --accent-soft: #1d2838;
     --ok: #4ade80;
     --ok-soft: #16281d;
@@ -456,22 +460,58 @@ body {
 }
 
 /* ---------- 記録画面 ---------- */
-.chart {
+.chart-legend { display: flex; gap: 16px; font-size: .78rem; color: var(--muted); margin-bottom: 10px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend .key-bar { width: 10px; height: 10px; border-radius: 2px; background: var(--chart-bar); }
+.chart-legend .key-line { width: 16px; height: 3px; border-radius: 2px; background: var(--chart-line); }
+
+/* 右側の余白（36px）に正答率の目もりを置く。日付のほうも同じ幅だけあけてそろえる */
+.chart-wrap { position: relative; padding-right: 36px; height: 130px; }
+.chart { display: flex; align-items: flex-end; gap: 3px; height: 100%; }
+.chart .col {
+  flex: 1;
   display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 110px;
-  padding-top: 6px;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
 }
-.chart .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+.chart .col.sel { background: var(--surface-2); }
 .chart .col .bar2 {
-  background: var(--accent);
+  background: var(--chart-bar);
   border-radius: 3px 3px 0 0;
   min-height: 2px;
 }
-.chart .col .bar2.none { background: var(--surface-2); }
-.chart-labels { display: flex; gap: 3px; margin-top: 4px; }
+.chart .col .bar2.none { background: var(--border); }
+.chart-line { position: absolute; inset: 0 36px 0 0; pointer-events: none; }
+.chart-line svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.chart-line polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.chart-line .halo { stroke: var(--surface); stroke-width: 5px; }
+.chart-line .line { stroke: var(--chart-line); stroke-width: 2px; }
+.chart-line .dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chart-line);
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, -50%);
+}
+.chart-scale {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: .62rem;
+  line-height: 1;
+  color: var(--muted);
+}
+.chart-labels { display: flex; gap: 3px; margin-top: 6px; padding-right: 36px; }
 .chart-labels span { flex: 1; text-align: center; font-size: .62rem; color: var(--muted); }
+.chart-detail { font-size: .85rem; margin: 10px 0 4px; min-height: 1.5em; }
 
 .rate-row { margin-bottom: 10px; }
 .rate-row .top { display: flex; justify-content: space-between; font-size: .9rem; margin-bottom: 4px; }

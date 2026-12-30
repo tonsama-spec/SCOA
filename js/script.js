@@ -539,6 +539,35 @@
   };
 
   // ---------- 記録 ----------
+  // 正答率の折れ線（0〜100%）。棒グラフの上に重ねる。
+  // 解いていない日は0%ではなく「データなし」なので、点を打たずに前後の日をつなぐ
+  const renderRateLine = (days) => {
+    const layer = $('records-chart-line');
+    layer.textContent = '';
+    const points = days
+      .map((d, i) => ({ d, x: ((i + 0.5) / days.length) * 100 }))
+      .filter(({ d }) => d.total > 0)
+      .map(({ d, x }) => ({ x, y: 100 - (d.correct / d.total) * 100 }));
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    for (const cls of ['halo', 'line']) {
+      const line = document.createElementNS(NS, 'polyline');
+      line.setAttribute('class', cls);
+      line.setAttribute('points', points.map((p) => `${p.x},${p.y}`).join(' '));
+      svg.appendChild(line);
+    }
+    layer.appendChild(svg);
+    // 点はSVGに入れると横に引きのばされてつぶれるので、HTMLで置く
+    for (const p of points) {
+      const dot = el('span', 'dot');
+      dot.style.left = `${p.x}%`;
+      dot.style.top = `${p.y}%`;
+      layer.appendChild(dot);
+    }
+  };
+
   const renderRecords = () => {
     const daily = C.dailySummary(attempts);
     const byDate = new Map(daily.map((d) => [d.date, d]));
@@ -558,15 +587,25 @@
       const col = el('div', 'col');
       const bar = el('div', `bar2${d.total === 0 ? ' none' : ''}`);
       bar.style.height = `${Math.max(2, (d.total / max) * 100)}%`;
-      bar.title = `${d.date}　${d.correct}/${d.total}問`;
+      const detail = d.total
+        ? `${Number(d.date.slice(5, 7))}月${Number(d.date.slice(8))}日：${d.total}問中 ${d.correct}問正解（正答率 ${pct(d.correct, d.total)}%）`
+        : `${Number(d.date.slice(5, 7))}月${Number(d.date.slice(8))}日：解いていません`;
+      col.title = detail;
+      // スマホではtitleが出ないので、押した日の数字をグラフの下に出す
+      col.addEventListener('click', () => {
+        for (const c of chart.children) c.classList.toggle('sel', c === col);
+        $('records-chart-detail').textContent = detail;
+      });
       col.appendChild(bar);
       chart.appendChild(col);
       labels.appendChild(el('span', '', d.date.slice(8)));
     }
+    $('records-chart-detail').textContent = '日をタップすると、その日の数字が出ます。';
+    renderRateLine(days);
     const sum = days.reduce((s, d) => s + d.total, 0);
     const sumOk = days.reduce((s, d) => s + d.correct, 0);
     $('records-chart-note').textContent = sum
-      ? `この2週間で ${sum}問・正答率 ${pct(sumOk, sum)}%（棒の高さは1日の問題数、最大 ${max}問）`
+      ? `この2週間で ${sum}問・正答率 ${pct(sumOk, sum)}%（棒のいちばん上が ${max}問）`
       : 'まだ記録がありません。';
 
     // 分野別
