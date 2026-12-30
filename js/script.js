@@ -225,6 +225,7 @@
     $('stat-total').textContent = attempts.length;
     $('stat-rate').textContent = attempts.length ? `${pct(correct, attempts.length)}%` : '—';
     $('stat-covered').textContent = `${stats.size}`;
+    $('stat-all').textContent = `全${INDEX.list.length}問`;
     $('stat-mastered').textContent = mastered;
     $('stat-mistake').textContent = mistakes;
 

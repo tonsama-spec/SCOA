@@ -84,9 +84,11 @@ const loadScript = (src) => new Promise((resolve, reject) => {
     // 起動（syncAll の失敗を待つ）
     await wait(2500);
 
+    const INDEX = SCOA_CORE.buildIndex([GENGO_DATA, SUURI_DATA, RONRI_DATA, JOSHIKI_DATA, EIGO_DATA]);
     log('■ 起動');
     ok(active('home'), 'ホーム画面が表示される', '表示中の画面が home ではない');
     ok($('countdown-num').textContent !== '—', '試験日までの日数が出る', $('countdown-num').textContent);
+    ok($('stat-all').textContent === `全${INDEX.list.length}問`, '全体の問題数が出る', $('stat-all').textContent);
     ok($('stat-total').textContent === '0', 'のべ解答数が0から始まる', $('stat-total').textContent);
     ok($('menu-review').disabled === true, '要復習が0のときは「まちがい直し」が押せない');
 
@@ -102,7 +104,6 @@ const loadScript = (src) => new Promise((resolve, reject) => {
     ok(/^\d+ \/ \d+秒$/.test($('quiz-qtimer').textContent), '1問ごとのタイマーが出る', $('quiz-qtimer').textContent);
 
     // 1問目は わざと まちがえる（まちがい直しの確認のため）
-    const INDEX = SCOA_CORE.buildIndex([GENGO_DATA, SUURI_DATA, RONRI_DATA, JOSHIKI_DATA, EIGO_DATA]);
     const answerOf = () => {
       const qText = $('quiz-question').textContent;
       const q = INDEX.list.find((x) => x.q === qText);
