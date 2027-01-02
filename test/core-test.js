@@ -26,6 +26,12 @@ const ok = (cond, label, extra) => {
 };
 
 console.log('■ 問題データ');
+// 「3/4」や「0.75」を数にする。数でなければ null
+const fractionValue = (text) => {
+  const m = String(text).match(/^(-?[\d.]+)(?:\/([\d.]+))?$/);
+  return m ? Number(m[1]) / Number(m[2] || 1) : null;
+};
+
 let total = 0;
 for (const d of DATASETS) {
   let n = 0;
@@ -35,6 +41,10 @@ for (const d of DATASETS) {
       if (q.choices.length !== 5) ok(false, `${d.field}/${t.key} 選択肢が5つでない`, q.q);
       if (!q.choices.includes(q.answer)) ok(false, `${d.field}/${t.key} 正解が選択肢にない`, q.q);
       if (new Set(q.choices).size !== 5) ok(false, `${d.field}/${t.key} 選択肢が重複`, q.q);
+      // 「1/4」と「2/8」のように、書きかたは違っても正解と同じ値の選択肢がないか
+      const same = q.choices.filter((c) => c !== q.answer && fractionValue(c) !== null
+        && Math.abs(fractionValue(c) - fractionValue(q.answer)) < 1e-9);
+      if (fractionValue(q.answer) !== null && same.length) ok(false, `${d.field}/${t.key} 正解と同じ値の選択肢がある（${same.join('、')}）`, q.q);
       if (!q.explain) ok(false, `${d.field}/${t.key} 解説がない`, q.q);
     }
   }

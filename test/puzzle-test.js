@@ -57,6 +57,11 @@ checkUnique('junjo:0 最も背が高いのはC', ['A', 'B', 'C', 'D'],
   [(p) => p('A') < p('B'), (p) => p('C') < p('A'), (p) => p('D') > p('B')],
   (p, o) => o[0], 'C');
 
+// 23: A>C, B<C（1番目＝いちばん背が高い）
+checkUnique('junjo:23 並びはA・C・Bに決まる', ['A', 'B', 'C'],
+  [(p) => p('A') < p('C'), (p) => p('B') > p('C')],
+  (p, o) => o.join(''), 'ACB');
+
 // 1: A>B>C>D
 checkUnique('junjo:1 上から2番目はB', ['A', 'B', 'C', 'D'],
   [(p) => p('A') < p('B'), (p) => p('B') < p('C'), (p) => p('C') < p('D')],
@@ -161,6 +166,17 @@ checkAmbiguous('taiou:2 Aの担当は決まらない', ['国語', '数学', '英
 checkUnique('taiou:3 Pは緑茶', ['コーヒー', '紅茶', '緑茶'],
   [(p, o) => who(o, 0) !== 'コーヒー', (p, o) => who(o, 2) === '紅茶'],
   (p, o) => who(o, 0), '緑茶');
+
+// 4: 4人のうち3人だけが本当。A「私は犯人でない」B「Cが犯人」C「Bはうそ」D「Aは本当」
+// （以前は「2人だけが本当」で、どう割りあてても成り立たなかった）
+{
+  const cases = ['A', 'B', 'C', 'D'].map((culprit) => {
+    const a = culprit !== 'A';
+    const b = culprit === 'C';
+    return { a, b, c: !b, d: a };
+  }).filter((x) => [x.a, x.b, x.c, x.d].filter(Boolean).length === 3);
+  ok(cases.length > 0 && cases.every((x) => x.b !== x.c), 'taiou:4 条件が成り立ち、BとCは一方だけが正しい', `${cases.length}通り`);
+}
 
 // 5: 甲,乙,丙 に A型/B型/O型。甲はA型でない、乙はO型でない、丙はB型
 checkUnique('taiou:5 甲はO型', ['A型', 'B型', 'O型'],
